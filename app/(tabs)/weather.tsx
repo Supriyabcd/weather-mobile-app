@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useEffect, useState } from 'react';
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { useRouter } from "expo-router"
@@ -8,84 +8,15 @@ const API_KEY = process.env.EXPO_PUBLIC_WEATHER_API_KEY;
 const CITY_KEY = "HOME_CITY";
 const UNIT_KEY = "WEATHER_UNIT";
 
-// const scheduleDailyNotification = async (
-//   city: string,
-//   min: number,
-//   max: number,
-//   unitSymbol: string
-// ) => {
-//   await Notifications.cancelAllScheduledNotificationsAsync();
-
-//   const now = new Date();
-  
-//   await Notifications.scheduleNotificationAsync({
-//   content: {
-//     title: `Weather in ${city}`,
-//     body: `Min: ${min}${unitSymbol} | Max: ${max}${unitSymbol}`,
-//   },
-//   trigger: {
-//     type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
-//     hour: now.getHours(),
-//     minute: now.getMinutes() + 1,
-//     repeats: true,
-//   },
-// });
-
-// };
-
-const registerForNotifications = async () => {
-  const { status } = await Notifications.getPermissionsAsync();
-
-  if (status !== "granted") {
-    const { status: newStatus } =
-      await Notifications.requestPermissionsAsync();
-
-    if (newStatus !== "granted") {
-      console.log(" Notification permission denied");
-      return false;
-    }
-  }
-
-  if (Platform.OS === "android") {
-    await Notifications.setNotificationChannelAsync("default", {
-      name: "default",
-      importance: Notifications.AndroidImportance.HIGH,
-    });
-  }
-
-  console.log(" Notification permission granted");
-  return true;
-};
-
-async function scheduleWeatherNotification(
+const scheduleDailyNotification = async (
   city: string,
   min: number,
   max: number,
   unitSymbol: string
-) {
-  // 🚫 Notifications do NOT work on web
-  if (Platform.OS === "web") {
-    console.log("🔕 Notifications skipped on web");
-    return;
-  }
+) => {
   await Notifications.cancelAllScheduledNotificationsAsync();
-
-  // 🔔 TEST trigger (10 seconds from now)
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: `Weather in ${city}`,
-      body: `Min: ${min}${unitSymbol} | Max: ${max}${unitSymbol}`,
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-      seconds: 10,
-      repeats: false,
-    },
-  });
-
-  console.log(" Weather notification scheduled");
-}
-
+  
+};
 
 export default function WeatherScreen() {
   const [city, setCity] = useState<string | null>(null);
@@ -114,81 +45,33 @@ export default function WeatherScreen() {
         }
     };
     loadSettings();
-    if (Platform.OS !== "web") {
-      registerForNotifications();
-    }
   }, []);
 
   //Fetch weather whenever city changes
-  // useEffect(() =>{
-  //   if(!city) return;
+  useEffect(() =>{
+    if(!city) return;
 
-  //   setLoading(true);
-  //   setError(null);
+    setLoading(true);
+    setError(null);
 
-  //   fetch(
-  //     `https://api.openweathermap.org/data/2.5/weather?q=${city}&units=${unit}&appid=${API_KEY}`
-  //   )
-  //   .then((res) =>{
-  //     const text = await res.text();
-  //     console.log("STATUS:", res.status);
-  //     console.log("RESPONSE:", text);
-
-  //     if (!res.ok) {
-  //       throw new Error(text);
-  //     }
-
-  //     return JSON.parse(text);
-  //   })
-  //   .then((data) => {
-  //     setWeather(data);
-  //     setLoading(false);
-  //   })
-  //   .catch((err) => {
-  //     setError(err.message || "Failed to fetch weather");
-  //     setLoading(false);
-  //   })
-  // }, [city, unit]); 
-useEffect(() => {
-  if (!city) return;
-
-  const fetchWeather = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const safeCity = encodeURIComponent(city.trim());
-
-      const res = await fetch(
-        `https://api.openweathermap.org/data/2.5/weather?q=${safeCity}&units=${unit}&appid=${API_KEY}`
-      );
-
-      const text = await res.text();
-      console.log("STATUS:", res.status);
-      console.log("RESPONSE:", text);
-
-      if (!res.ok) {
-        throw new Error(text);
+    fetch(
+      `https://api.openweathermap.org/data/2.5/weather?q=${city}&units=${unit}&appid=${API_KEY}`
+    )
+    .then((res) =>{
+      if(!res.ok){
+        throw new Error("City not found");
       }
-
-      const data = JSON.parse(text);
+      return res.json();
+    })
+    .then((data) => {
       setWeather(data);
-
-      scheduleWeatherNotification(
-        data.name,
-        Math.round(data.main.temp_min),
-        Math.round(data.main.temp_max),
-        unitSymbol
-      );
-    } catch (err: any) {
-      setError(err.message || "Failed to fetch weather");
-    } finally {
       setLoading(false);
-    }
-  };
-
-  fetchWeather();
-}, [city, unit]);
+    })
+    .catch((err) => {
+      setError(err.message || "Failed to fetch weather");
+      setLoading(false);
+    })
+  }, [city, unit]); 
 
   
     const toggleUnit = async () => {
